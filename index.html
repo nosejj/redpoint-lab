@@ -58,7 +58,7 @@ async function connect(){
    if(dv.byteLength>D.s.o+1){const w=dv.getInt16(D.s.o,false)/D.s.dv;S.hex+="  →  "+w;push(w)}});
   await d.watchAdvertisements();toast("Listening for the scale")}catch(e){toast(e.message||"Could not connect")}}
 let LIB,DEV;
-async function loadLib(){try{toast("Loading device library…");LIB=await import("https://cdn.jsdelivr.net/npm/@hangtime/grip-connect@0.15.1/+esm");S.names=["Progressor","ForceBoard","Motherboard","CTS500","Entralpi","Climbro","MySmartBoard","Dyno","FrezDyno","PB700BT","SmartBoardPro","KilterBoard"].filter(n=>typeof LIB[n]=="function");render()}catch(e){toast("Could not load the device library")}}
+async function loadLib(){try{toast("Loading device library…");LIB=await import("https://cdn.jsdelivr.net/npm/@hangtime/grip-connect@0.15.1/+esm");S.names=["WHC06","Progressor","ForceBoard","Motherboard","CTS500","Entralpi","Climbro","MySmartBoard","Dyno","FrezDyno","PB700BT","SmartBoardPro","KilterBoard"].filter(n=>typeof LIB[n]=="function");render()}catch(e){toast("Could not load the device library")}}
 async function conLib(n){try{DEV=new LIB[n]();DEV.notify(d=>push(d.current));await DEV.connect(()=>{try{Promise.resolve(DEV.stream&&DEV.stream(36e5)).catch(()=>{})}catch(e){}},e=>toast(e.message||String(e)))}catch(e){toast(e.message||"Could not connect")}}
 /* runner */
 function start(plan,done,tg,tx){
