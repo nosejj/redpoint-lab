@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>🧪🥼 Rotpunkt Labor</title>
+<meta name="claude:search" content="Rotpunkt Labor is a personal finger-strength lab for climbers using a Bluetooth crane scale or hangboard sensor. Runs peak/MVC, critical force, endurance and RFD tests per hand, custom isometric workouts with min and max load targets, a history chart, a calendar and a training log. Similar to the Frez or Tindeq apps for climbers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f4f6;--cd:#fff;--tx:#15181d;--mu:#667085;--bd:#dfe3e8;--ac:#1d4ed8;--prep:#b45309;--on:#1d4ed8;--rest:#15803d;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0f12;--cd:#171a1f;--tx:#eceff3;--mu:#97a0ad;--bd:#2a2f37;--ac:#5b8cff}}
+:root[data-theme="dark"]{--bg:#0d0f12;--cd:#171a1f;--tx:#eceff3;--mu:#97a0ad;--bd:#2a2f37;--ac:#5b8cff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--cd);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--cd);border-bottom:1px solid var(--bd)}
+#dot{width:10px;height:10px;border-radius:50%;background:#9ca3af}#dot.ok{background:#22c55e}
+#big{font:700 34px/1 ui-monospace,Menlo,Consolas,monospace;min-width:92px;font-variant-numeric:tabular-nums}
+header small{color:var(--mu)}header .sp{flex:1}
+main{max-width:560px;margin:auto;padding:12px 12px 84px}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+label{flex:1;min-width:96px;font-size:13px;color:var(--mu)}
+input,select{width:100%;box-sizing:border-box;padding:9px;margin-top:3px;font:16px inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{font:600 15px inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--cd);color:var(--tx)}
+button.pri,button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.pri{width:100%;margin-top:6px}.seg{display:flex;gap:6px}.seg button{flex:1;padding:9px 4px;font-size:14px}
+.mu{color:var(--mu);font-size:13px}.kv{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mu);padding:14px 0}nav button.on{color:var(--ac);background:none}
+#run{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));color:#fff;text-align:center}
+#run[hidden]{display:none}#rl{font-size:22px;font-weight:700}#rt{font:700 76px/1 ui-monospace,Menlo,monospace}
+#rf{font:700 44px/1 ui-monospace,Menlo,monospace}#cv{width:100%;flex:1;min-height:120px;background:rgba(0,0,0,.25);border-radius:12px}
+#run button{background:rgba(0,0,0,.35);color:#fff;border-color:transparent;width:100%}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#111;color:#fff;padding:9px 14px;border-radius:20px;z-index:30;font-size:14px;max-width:90%}
+</style></head><body>
+<header><span id="dot"></span><div id="big">0.0</div><small id="un">kg</small><small>peak <b id="pk">0.0</b></small><span class="sp"></span><button data-a="tare">Tare</button></header>
+<main><h1 style="font-size:17px;margin:0 0 10px">🧪🥼 Rotpunkt Labor</h1><div id="rb"></div><div id="main"></div></main>
+<nav><button data-a="nav" data-i="m">Measure</button><button data-a="nav" data-i="w">Workouts</button><button data-a="nav" data-i="l">Log</button><button data-a="nav" data-i="s">Setup</button></nav>
+<div id="run" hidden><div id="rl"></div><div id="rt"></div><div class="mu" id="ri" style="color:#fff"></div><div id="rf"></div><canvas id="cv"></canvas><button data-a="stop">Stop</button></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const F={kg:1,lb:2.20462,N:9.80665},sum=a=>a.reduce((x,y)=>x+y,0),avg=a=>a.length?sum(a)/a.length:0,vals=s=>s.map(x=>x[1]);
+let D={s:{u:"kg",abs:false,o:10,dv:100},w:[],l:[],p:{test:"mvc",hand:"L",mode:"A",pre:5,dur:5,reps:24,on:7,rest:3,edur:7,min:0,max:0}};
+try{const x=JSON.parse(localStorage.getItem("fl1"));if(x){D.s=Object.assign(D.s,x.s);D.p=Object.assign(D.p,x.p);D.w=x.w||[];D.l=x.l||[]}}catch(e){}
+const save=()=>{try{localStorage.setItem("fl1",JSON.stringify(D))}catch(e){}};
+const u=k=>k*F[D.s.u],ku=x=>x/F[D.s.u],fm=k=>u(k).toFixed(1),hl=h=>h=="L"?"Left":h=="R"?"Right":h=="A"?"Alternate":h;
+const S={off:0,v:0,last:0,pk:0,hex:"",tab:"m",demo:false,rec:null,run:null,ed:null,lv:"list",lf:"all",cm:0,cd:null,cs:"mvc.pk",names:[],sel:""},hist=[];
+let ac;const beep=f=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}catch(e){}};
+function toast(t){let e=$("#toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,2600)}
+function push(kg){const t=performance.now();S.last=t;let v=kg-S.off;if(D.s.abs)v=Math.abs(v);S.v=v;hist.push([t,v,kg]);while(hist.length&&t-hist[0][0]>12000)hist.shift();
+ const r=S.rec;if(r&&r.on)r.cur.push([t,v]);S.pk=Math.max(S.pk,v);$("#big").textContent=fm(v);$("#pk").textContent=fm(S.pk);$("#un").textContent=D.s.u;
+ const h=$("#hx");if(h)h.textContent=S.hex}
+setInterval(()=>{$("#dot").className=performance.now()-S.last<3000?"ok":""},500);
+setInterval(()=>{if(S.demo){const on=S.rec&&S.rec.on;push(on?22+7*Math.sin(Date.now()/600)+Math.random()*2:Math.random()*.2)}},100);
+async function connect(){
+ if(!navigator.bluetooth||!("watchAdvertisements" in BluetoothDevice.prototype))return toast("Use Chrome on Android and enable Experimental Web Platform features (see Setup)");
+ try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalManufacturerData:[0x0100]});
+  d.addEventListener("advertisementreceived",e=>{const m=e.manufacturerData;const dv=m.get(0x0100)||[...m.values()][0];if(!dv)return;
+   S.hex=[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(b=>b.toString(16).padStart(2,"0")).join(" ");
+   if(dv.byteLength>D.s.o+1)push(dv.getInt16(D.s.o,false)/D.s.dv)});
+  await d.watchAdvertisements();toast("Listening for the scale")}catch(e){toast(e.message||"Could not connect")}}
+let LIB,DEV;
+async function loadLib(){try{toast("Loading device library…");LIB=await import("https://cdn.jsdelivr.net/npm/@hangtime/grip-connect@0.15.1/+esm");S.names=["Progressor","ForceBoard","Motherboard","CTS500","Entralpi","Climbro","MySmartBoard","Dyno","FrezDyno","PB700BT","SmartBoardPro","KilterBoard"].filter(n=>typeof LIB[n]=="function");render()}catch(e){toast("Could not load the device library")}}
+async function conLib(n){try{DEV=new LIB[n]();DEV.notify(d=>push(d.current));await DEV.connect(()=>{try{Promise.resolve(DEV.stream&&DEV.stream(36e5)).catch(()=>{})}catch(e){}},e=>toast(e.message||String(e)))}catch(e){toast(e.message||"Could not connect")}}
+/* runner */
+function start(plan,done,tg,tx){
+ if(!S.demo&&performance.now()-S.last>3000)return toast("No data from the scale. Check Setup.");
+ beep(660);S.rec={on:false,cur:[],reps:[],i:-1};S.run={plan,done,tg:tg||0,tx:tx||0};$("#run").hidden=false;next();S.timer=setInterval(tick,50)}
+function next(){const r=S.rec;if(r.p&&r.p.k=="on")r.reps.push({...r.p,x:r.cur});r.on=false;r.cur=[];r.i++;
+ if(r.i>=S.run.plan.length)return fin();r.p=S.run.plan[r.i];r.t0=performance.now();r.on=r.p.k=="on";beep(r.on?880:r.p.k=="rest"?440:660)}
+function tick(){const r=S.rec;if(!r)return;if((performance.now()-r.t0)/1e3>=r.p.d){next();if(!S.rec)return}draw()}
+function fin(){clearInterval(S.timer);const r=S.rec,run=S.run;if(r.on&&r.cur.length)r.reps.push({...r.p,x:r.cur});S.rec=null;S.run=null;$("#run").hidden=true;beep(990);
+ if(r.reps.length)showRes(run.done(r.reps));else toast("Nothing recorded")}
+function draw(){const r=S.rec,p=r.p,run=S.run,left=Math.max(0,p.d-(performance.now()-r.t0)/1e3);
+ $("#run").style.background=`var(--${p.k})`;$("#rl").textContent=p.l;$("#rt").textContent=left.toFixed(1);$("#ri").textContent=p.sub||"";
+ const lo=run.tg,hi=run.tx,ok=S.v>=lo&&(!hi||S.v<=hi);$("#rf").textContent=fm(S.v)+" "+D.s.u+(lo||hi?" ["+fm(lo)+(hi?"–"+fm(hi):"+")+"]":"");$("#rf").style.color=(lo||hi)&&p.k=="on"?(ok?"#bbf7d0":"#fde68a"):"#fff";
+ const c=$("#cv"),g=c.getContext("2d"),W=c.width=c.clientWidth*2,H=c.height=c.clientHeight*2,now=performance.now(),vis=hist.filter(x=>now-x[0]<8000);
+ const mx=Math.max(10,(run.tx||run.tg)*1.3,...vis.map(x=>x[1]));g.lineWidth=4;g.strokeStyle="#fff";g.beginPath();
+ vis.forEach((x,i)=>{const px=W-(now-x[0])/8000*W,py=H-Math.max(0,x[1])/mx*H;i?g.lineTo(px,py):g.moveTo(px,py)});g.stroke();
+ [run.tg,run.tx].forEach((tv,ix)=>{if(tv){const y=H-tv/mx*H;g.strokeStyle=ix?"#fca5a5":"#fde047";g.setLineDash([16,12]);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();g.setLineDash([])}})}
+/* maths */
+const dtw=(s,f)=>sum(s.map((x,i)=>i?Math.min(.5,(x[0]-s[i-1][0])/1e3)*f(x[1]):0));
+const peak=s=>{const v=vals(s);return Math.max(0,...v.map((_,i)=>avg(v.slice(Math.max(0,i-2),i+1))))};
+const inb=(lo,hi)=>v=>v>=lo&&(!hi||v<=hi)?1:0,inr=(reps,p)=>p.min||p.max?{ab:sum(reps.map(r=>dtw(r.x,inb(p.min,p.max))))}:{};
+const mk=(type,m,cfg,hand,mode,n)=>({id:Date.now(),ts:Date.now(),type,m,cfg,hand,mode,n});
+const MET={pk:["Peak","f"],avg:["Average","f"],max:["Max","f"],min:["Min","f"],rg:["Range","f"],f2:["First 2 s avg","f"],l2:["Last 2 s avg","f"],ld:["Total load","w"],cf:["Critical force","f"],wp:["W′","w"],n:["Reps","n"],ab:["Time in range","s"],sets:["Sets","n"],r2:["RFD 0–200 ms","r"],rp:["Peak RFD","r"],tp:["Time to peak","t"],hz:["Sample rate","h"]};
+const TN={mvc:"Peak / MVC",cf:"Critical force",end:"Endurance",rfd:"RFD",wk:"Workout"};
+const fv=(k,v)=>{const t=MET[k][1];return t=="r"?fm(v)+" "+D.s.u+"/s":t=="t"?(v*1e3).toFixed(0)+" ms":t=="h"?v.toFixed(0)+" Hz":t=="f"?fm(v)+" "+D.s.u:t=="w"?fm(v)+" "+D.s.u+"·s":t=="s"?v.toFixed(1)+" s":v};
+const lines=R=>Object.keys(R.m).map(k=>`<div class="kv"><span>${MET[k][0]}</span><b>${fv(k,R.m[k])}</b></div>`).join("");
+function doneMvc(p){return r=>{const s=r[0].x;return mk("mvc",{pk:peak(s),avg:avg(vals(s))},{...p},p.hand,p.mode)}}
+function doneEnd(p){return r=>{const s=r[0].x,v=vals(s),t0=s[0][0],t1=s[s.length-1][0],a=avg(v),mx=Math.max(...v),mn=Math.min(...v);
+ return mk("end",{avg:a,max:mx,min:mn,rg:mx-mn,f2:avg(vals(s.filter(x=>x[0]-t0<2e3))),l2:avg(vals(s.filter(x=>t1-x[0]<2e3))),ld:a*p.edur,...inr(r,p)},{...p},p.hand,p.mode)}}
+function doneCf(p){return reps=>{const a=reps.map(r=>avg(vals(r.x))),cf=avg(a.slice(-Math.min(6,a.length)));
+ return mk("cf",{cf,wp:sum(reps.map(r=>dtw(r.x,v=>Math.max(0,v-cf)))),max:Math.max(0,...reps.map(r=>Math.max(0,...vals(r.x)))),n:reps.length,...inr(reps,p)},{...p},p.hand,p.mode)}}
+function doneWk(w){return reps=>{const all=reps.flatMap(r=>r.x),hs=[...new Set(reps.map(r=>r.h))];
+ return mk("wk",{n:reps.length,sets:new Set(reps.map(r=>r.si)).size,avg:avg(vals(all)),pk:Math.max(0,...reps.map(r=>peak(r.x))),ab:sum(reps.map(r=>dtw(r.x,inb(w.tg,w.tx))))},{...w},hs.join("+"),w.mode,w.name)}}
+function doneRfd(p){return r=>{const s=r[0].x,v=vals(s),pk=peak(s),th=Math.max(.3,.05*pk),n=s.length;let i=v.findIndex(x=>x>=th);if(i<0)i=0;const t0=s[i][0],j=s.findIndex((x,k)=>k>i&&x[0]-t0>=200);let rp=0;
+ for(let a=i;a<n;a++){const b=s.findIndex((x,k)=>k>a&&x[0]-s[a][0]>=100);if(b>0)rp=Math.max(rp,(s[b][1]-s[a][1])/((s[b][0]-s[a][0])/1e3))}
+ const pi=v.indexOf(Math.max(...v));return mk("rfd",{pk,r2:j>0?(s[j][1]-s[i][1])/((s[j][0]-t0)/1e3):0,rp,tp:(s[pi][0]-t0)/1e3,hz:(n-1)/Math.max(.1,(s[n-1][0]-s[0][0])/1e3)},{...p},p.hand,p.mode)}}
+function wkPlan(w){const p=[{k:"prep",d:5,l:"Get ready"}];
+ for(let s=0;s<w.sets;s++){const h=w.hand=="A"?(s%2?"R":"L"):w.hand;
+  for(let r=0;r<w.reps;r++){p.push({k:"on",d:w.on,l:"Pull "+hl(h).toLowerCase(),si:s,h,sub:`Set ${s+1}/${w.sets} · Rep ${r+1}/${w.reps}`});if(r<w.reps-1&&w.rr>0)p.push({k:"rest",d:w.rr,l:"Rest"})}
+  if(s<w.sets-1)p.push({k:"rest",d:w.rs,l:w.hand=="A"?"Switch hand and rest":"Rest between sets"})}return p}
+/* views */
+const opt=(a,v)=>a.map(x=>{const[k,l]=x.split(":");return`<option value="${k}"${k==v?" selected":""}>${l}</option>`}).join("");
+const inpU=k=>`<input type="number" inputmode="decimal" data-pu="${k}" value="${u(D.p[k]).toFixed(1)}">`;
+const inp=k=>`<input type="number" inputmode="decimal" data-p="${k}" value="${D.p[k]}">`;
+const sum1=R=>`${TN[R.type]}${R.n?" · "+esc(R.n):""} · ${hl(R.hand)} · ${R.mode=="A"?"active curl":"passive pull"}`;
+function vM(){const p=D.p,T=p.test,last=D.l.find(x=>x.type==T&&x.hand==p.hand&&x.mode==p.mode);
+ return`<div class="c"><div class="seg">${[["mvc","Peak / MVC"],["cf","Critical force"],["end","Endurance"],["rfd","RFD"]].map(([a,b])=>`<button data-a="t" data-i="${a}" class="${T==a?"on":""}">${b}</button>`).join("")}</div>
+ <div class="row"><label>Hand<select data-p="hand">${opt(["L:Left","R:Right"],p.hand)}</select></label><label>Mode<select data-p="mode">${opt(["A:Active finger curl","P:Passive finger pull"],p.mode)}</select></label></div>
+ <div class="row"><label>Start after (s)${inp("pre")}</label>${T=="mvc"||T=="rfd"?`<label>Duration (s)${inp("dur")}</label>`:T=="end"?`<label>Duration (s)${inp("edur")}</label>`:`<label>Reps${inp("reps")}</label><label>Pull (s)${inp("on")}</label><label>Rest (s)${inp("rest")}</label>`}</div>
+ <div class="row"><label>Min guide (${D.s.u}, 0 = off)${inpU("min")}</label><label>Max guide${inpU("max")}</label></div>${T=="rfd"?'<p class="mu">Pull as fast and hard as you can. RFD needs a high sample rate; the result shows yours.</p>':""}<button class="pri" data-a="go">Start test</button></div>
+ ${last?`<div class="c"><div class="mu">Last saved for ${hl(p.hand)}, ${p.mode=="A"?"active":"passive"} · ${new Date(last.ts).toLocaleDateString()}</div>${lines(last)}</div>`:""}`}
+const fld=(l,k,t)=>`<label>${l}<input data-e="${k}" ${t||'type="number" inputmode="decimal"'} value="${esc(k=="tg"||k=="tx"?u(S.ed[k]||0).toFixed(1):S.ed[k])}"></label>`;
+function vE(){const e=S.ed;return`<div class="c"><div class="row">${fld("Name","name",'type="text"')}</div>
+ <div class="row">${fld("Sets","sets")}${fld("Reps per set","reps")}${fld("Rep duration (s)","on")}</div>
+ <div class="row">${fld("Rest between reps (s)","rr")}${fld("Rest between sets (s)","rs")}${fld("Min target ("+D.s.u+")","tg")}${fld("Max target, 0 = none","tx")}</div>
+ <div class="row"><label>Hand<select data-e="hand">${opt(["L:Left","R:Right","A:Alternate sets"],e.hand)}</select></label><label>Mode<select data-e="mode">${opt(["A:Active finger curl","P:Passive finger pull"],e.mode)}</select></label></div>
+ <button class="pri" data-a="sw">Save workout</button><div class="row"><button data-a="cw">Cancel</button>${D.w.some(w=>w.id==e.id)?'<button data-a="dw">Delete</button>':""}</div></div>`}
+function vW(){if(S.ed)return vE();return`<button class="pri" data-a="nw" style="margin:0 0 12px">New workout</button>`+(D.w.length?D.w.map(w=>`<div class="c"><b>${esc(w.name)}</b><div class="mu">${w.sets} sets × ${w.reps} reps · ${w.on}s pull · ${w.rr}s / ${w.rs}s rest · target ${fm(w.tg)}${w.tx?"–"+fm(w.tx):"+"} ${D.s.u} · ${hl(w.hand)} · ${w.mode=="A"?"curl":"pull"}</div><div class="row"><button class="pri" data-a="rw" data-i="${w.id}" style="margin:0">Start</button><button data-a="ew" data-i="${w.id}">Edit</button></div></div>`).join(""):`<p class="mu">No workouts yet. Create one to set sets, reps, rest and a target load.</p>`)}
+function vLo(L){return(D.l.length?`<button data-a="csv" style="margin-bottom:12px">Copy log as CSV</button>`:"")+(L.map(R=>`<div class="c"><b>${sum1(R)}</b><div class="mu">${new Date(R.ts).toLocaleString()}</div>${lines(R)}<button data-a="dl" data-i="${R.id}" style="margin-top:8px">Delete</button></div>`).join("")||`<p class="mu">Nothing logged yet. Save a test result or finish a workout.</p>`)}
+function vS(){const s=D.s;return`<div class="c"><button class="pri" data-a="con" style="margin:0">Connect WH-C06 (built in)</button><p class="mu">WH-C06 sends weight in its Bluetooth advertisements, so there is no pairing. Pick the scale in the list and wake it by pulling.</p>
+ <label><input type="checkbox" data-s="demo" ${S.demo?"checked":""}>Demo signal (no scale)</label></div>
+ <div class="c"><b>Other devices</b><p class="mu">Progressor, Force Board, Motherboard, CTS500, Entralpi, Climbro, Dyno and more, through the open-source Grip Connect library.</p>${S.names.length?`<label>Device<select data-lib="1">${opt(S.names.map(n=>n+":"+n),S.sel||S.names[0])}</select></label><button class="pri" data-a="cl">Connect</button>`:`<button class="pri" data-a="lib">Load device library</button>`}</div>
+ <div class="c"><div class="row"><label>Unit<select data-s="u">${opt(["kg:kg","lb:lb","N:N"],s.u)}</select></label></div>
+ <label><input type="checkbox" data-s="abs" ${s.abs?"checked":""}>Show absolute values (use if passive pulls read negative)</label>
+ <div class="row"><label>Weight byte offset${`<input type="number" data-s="o" value="${s.o}">`}</label><label>Divisor${`<input type="number" data-s="dv" value="${s.dv}">`}</label></div>
+ <div class="mu">Raw manufacturer data:</div><code id="hx" style="word-break:break-all;font-size:12px">${esc(S.hex)||"none yet"}</code></div>
+ <div class="c mu">Android Chrome only (not the Claude app). If connecting fails, open chrome://flags/#enable-experimental-web-platform-features, set it to Enabled and restart Chrome. If the reading looks wrong, compare the raw bytes with your weight and adjust the offset.</div>`}
+const SER={"mvc.pk":"Peak force (MVC)","cf.cf":"Critical force","end.avg":"Endurance average","rfd.r2":"RFD 0–200 ms","rfd.pk":"RFD peak force","wk.avg":"Workout average force","wk.ab":"Workout time in range"};
+function vL(){const seg=`<div class="seg" style="margin-bottom:12px">${[["list","List"],["chart","Chart"],["cal","Calendar"]].map(([a,b])=>`<button data-a="lv" data-i="${a}" class="${S.lv==a?"on":""}">${b}</button>`).join("")}</div>`;
+ if(S.lv=="chart")return seg+vCh();if(S.lv=="cal")return seg+vCa();
+ return seg+`<label style="display:block;margin-bottom:12px">Show<select data-lf="1">${opt(["all:Everything","mvc:Peak / MVC","cf:Critical force","end:Endurance","rfd:RFD","wk:Workouts"],S.lf)}</select></label>`+vLo(D.l.filter(R=>S.lf=="all"||R.type==S.lf))}
+function vCh(){const[t,k]=S.cs.split("."),it=D.l.filter(R=>R.type==t&&k in R.m).sort((a,b)=>a.ts-b.ts),sel=`<label style="display:block">Metric<select data-cs="1">${opt(Object.entries(SER).map(([a,b])=>a+":"+b),S.cs)}</select></label>`;
+ if(!it.length)return`<div class="c">${sel}<p class="mu">No saved results for this metric yet.</p></div>`;
+ const T0=it[0].ts,T1=it[it.length-1].ts,mx=Math.max(...it.map(R=>R.m[k]))*1.1||1,X=ts=>30+(T1>T0?(ts-T0)/(T1-T0):.5)*260,Y=v=>140-v/mx*120,hs=[...new Set(it.map(R=>R.hand))],cl=h=>h=="L"?"#3b82f6":h=="R"?"#f97316":"#16a34a",d=ts=>new Date(ts).toLocaleDateString([],{day:"numeric",month:"short"});
+ const g=hs.map(h=>{const a=it.filter(R=>R.hand==h);return`<polyline fill="none" stroke="${cl(h)}" stroke-width="2" points="${a.map(R=>X(R.ts)+","+Y(R.m[k])).join(" ")}"/>`+a.map(R=>`<circle cx="${X(R.ts)}" cy="${Y(R.m[k])}" r="3.5" fill="${cl(h)}"/>`).join("")}).join("");
+ return`<div class="c">${sel}<svg viewBox="0 0 300 160" style="width:100%;color:var(--mu)"><line x1="30" y1="140" x2="290" y2="140" stroke="currentColor" opacity=".4"/><text x="2" y="24" font-size="9" fill="currentColor">${fv(k,mx/1.1)}</text><text x="30" y="154" font-size="9" fill="currentColor">${d(T0)}</text><text x="290" y="154" font-size="9" fill="currentColor" text-anchor="end">${d(T1)}</text>${g}</svg><div class="mu">${hs.map(h=>`<span style="color:${cl(h)}">●</span> ${hl(h)}`).join("  ")}</div></div>`}
+function vCa(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth()+S.cm,1),y=m.getFullYear(),mo=m.getMonth(),days=new Date(y,mo+1,0).getDate(),by={};
+ D.l.forEach(R=>{const k=new Date(R.ts).toDateString();(by[k]=by[k]||[]).push(R)});
+ let c=["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span class="mu" style="text-align:center">${x}</span>`).join("");for(let i=0;i<(m.getDay()+6)%7;i++)c+="<span></span>";
+ for(let d=1;d<=days;d++){const k=new Date(y,mo,d).toDateString(),q=(by[k]||[]).length;c+=`<button data-a="cd" data-i="${k}" style="padding:8px 0;${S.cd==k?"outline:2px solid var(--ac);":""}${q?"background:var(--ac);color:#fff;":""}">${d}${q>1?"<sup>"+q+"</sup>":""}</button>`}
+ return`<div class="c"><div class="row" style="justify-content:space-between;align-items:center"><button data-a="cm" data-i="-1">‹</button><b>${m.toLocaleDateString([],{month:"long",year:"numeric"})}</b><button data-a="cm" data-i="1">›</button></div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${c}</div></div>`+(S.cd&&by[S.cd]?by[S.cd].map(R=>`<div class="c"><b>${sum1(R)}</b>${lines(R)}</div>`).join(""):`<p class="mu">Tap a day to see its sessions.</p>`)}
+function render(){const v={m:vM,w:vW,l:vL,s:vS}[S.tab]();$("#main").innerHTML=v;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.i==S.tab));$("#un").textContent=D.s.u}
+function showRes(R){S.res=R;$("#rb").innerHTML=`<div class="c" style="border-color:var(--ac)"><b>${sum1(R)}</b>${lines(R)}<div class="row"><button class="pri" data-a="sr" style="flex:1;margin:0">Save to log</button><button data-a="xr">Discard</button></div></div>`;scrollTo(0,0)}
+/* actions */
+const A={lv:i=>{S.lv=i;render()},cm:i=>{S.cm+=+i;render()},cd:i=>{S.cd=i;render()},lib:loadLib,cl:()=>conLib(S.sel||S.names[0]),nav:i=>{S.tab=i;render()},t:i=>{D.p.test=i;save();render()},tare:()=>{const r=hist.filter(x=>performance.now()-x[0]<1500).map(x=>x[2]);if(r.length){S.off=avg(r);S.pk=0;toast("Tared")}else toast("No data yet")},con:connect,stop:fin,
+ go:()=>{const p=D.p,T=p.test,plan=[{k:"prep",d:p.pre,l:"Get ready"}];
+  if(T=="cf"){for(let i=0;i<p.reps;i++){plan.push({k:"on",d:p.on,l:"Pull",sub:`Rep ${i+1}/${p.reps}`});if(i<p.reps-1)plan.push({k:"rest",d:p.rest,l:"Rest"})}}
+  else plan.push({k:"on",d:T=="end"?p.edur:p.dur,l:T=="end"?"Hold":T=="rfd"?"Explode":"Pull max"});
+  start(plan,{mvc:doneMvc,cf:doneCf,end:doneEnd,rfd:doneRfd}[T]({...p}),p.min,p.max)},
+ nw:()=>{S.ed={id:Date.now(),name:"New workout",sets:3,reps:6,on:7,rr:3,rs:120,tg:ku(20),tx:0,hand:"A",mode:"A"};render()},
+ ew:i=>{S.ed={...D.w.find(w=>w.id==i)};render()},cw:()=>{S.ed=null;render()},
+ sw:()=>{const e=S.ed;e.name=(e.name||"").trim()||"Workout";const k=D.w.findIndex(w=>w.id==e.id);k<0?D.w.push(e):D.w[k]=e;save();S.ed=null;render();toast("Workout saved")},
+ dw:()=>{D.w=D.w.filter(w=>w.id!=S.ed.id);save();S.ed=null;render()},
+ rw:i=>{const w=D.w.find(x=>x.id==i);start(wkPlan(w),doneWk({...w}),w.tg,w.tx)},
+ sr:()=>{D.l.unshift(S.res);save();$("#rb").innerHTML="";toast("Saved");render()},xr:()=>{$("#rb").innerHTML=""},
+ dl:i=>{D.l=D.l.filter(x=>x.id!=i);save();render()},
+ csv:async()=>{const rows=["date,type,name,hand,mode,metrics_kg"].concat(D.l.map(R=>[new Date(R.ts).toISOString(),R.type,'"'+(R.n||"").replace(/"/g,'""')+'"',R.hand,R.mode,Object.entries(R.m).map(([k,v])=>k+"="+(+v).toFixed(2)).join(";")].join(",")));
+  try{await navigator.clipboard.writeText(rows.join("\n"));toast("CSV copied")}catch(e){toast("Copy not allowed here")}}};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.i)});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset,v=t.type=="checkbox"?t.checked:t.value;
+ if(d.p){D.p[d.p]=t.tagName=="SELECT"?v:Math.max(1,Math.min(600,+v||1));save()}else if(d.pu){D.p[d.pu]=Math.max(0,ku(+v||0));save()}
+ else if(d.s=="demo"){S.demo=v}else if(d.lf){S.lf=v;render()}else if(d.cs){S.cs=v;render()}else if(d.lib){S.sel=v}
+ else if(d.s){D.s[d.s]=d.s=="u"?v:t.type=="checkbox"?v:+v;save();render()}
+ else if(d.e){S.ed[d.e]=d.e=="tg"||d.e=="tx"?ku(+v||0):["name","hand","mode"].includes(d.e)?v:Math.max(0,+v||0)}});
+render();
+</script></body></html>
