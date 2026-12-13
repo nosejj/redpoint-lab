@@ -38,16 +38,16 @@ nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mu);paddi
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const F={kg:1,lb:2.20462,N:9.80665},sum=a=>a.reduce((x,y)=>x+y,0),avg=a=>a.length?sum(a)/a.length:0,vals=s=>s.map(x=>x[1]);
-let D={s:{u:"kg",abs:false,o:10,dv:100},w:[],l:[],p:{test:"mvc",hand:"L",mode:"A",pre:5,dur:5,reps:24,on:7,rest:3,edur:7,min:0,max:0}};
+let D={s:{u:"kg",abs:false,o:10,dv:100,k:1},w:[],l:[],p:{test:"mvc",hand:"L",mode:"A",pre:5,dur:5,reps:24,on:7,rest:3,edur:7,min:0,max:0}};
 try{const x=JSON.parse(localStorage.getItem("fl1"));if(x){D.s=Object.assign(D.s,x.s);D.p=Object.assign(D.p,x.p);D.w=x.w||[];D.l=x.l||[]}}catch(e){}
 const save=()=>{try{localStorage.setItem("fl1",JSON.stringify(D))}catch(e){}};
 const u=k=>k*F[D.s.u],ku=x=>x/F[D.s.u],fm=k=>u(k).toFixed(1),hl=h=>h=="L"?"Left":h=="R"?"Right":h=="A"?"Alternate":h;
-const S={off:0,v:0,last:0,pk:0,hex:"",tab:"m",demo:false,rec:null,run:null,ed:null,lv:"list",lf:"all",cm:0,cd:null,cs:"mvc.pk",names:[],sel:""},hist=[];
+const S={off:0,v:0,last:0,pk:0,hex:"",tab:"m",demo:false,rec:null,run:null,ed:null,lv:"list",lf:"all",cm:0,cd:null,cs:"mvc.pk",names:[],sel:"",ts:[]},hist=[];
 let ac;const beep=f=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}catch(e){}};
 function toast(t){let e=$("#toast");if(!e){e=document.createElement("div");e.id="toast";document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,2600)}
-function push(kg){const t=performance.now();S.last=t;let v=kg-S.off;if(D.s.abs)v=Math.abs(v);S.v=v;hist.push([t,v,kg]);while(hist.length&&t-hist[0][0]>12000)hist.shift();
+function push(kg){const t=performance.now();S.last=t;S.ts.push(t);while(S.ts.length&&t-S.ts[0]>3000)S.ts.shift();let v=(kg-S.off)*D.s.k;if(D.s.abs)v=Math.abs(v);S.v=v;hist.push([t,v,kg]);while(hist.length&&t-hist[0][0]>12000)hist.shift();
  const r=S.rec;if(r&&r.on)r.cur.push([t,v]);S.pk=Math.max(S.pk,v);$("#big").textContent=fm(v);$("#pk").textContent=fm(S.pk);$("#un").textContent=D.s.u;
- const h=$("#hx");if(h)h.textContent=S.hex}
+ const h=$("#hx");if(h)h.textContent=S.hex;const z=$("#hz");if(z)z.textContent=(S.ts.length/3).toFixed(1)+" Hz"}
 setInterval(()=>{$("#dot").className=performance.now()-S.last<3000?"ok":""},500);
 setInterval(()=>{if(S.demo){const on=S.rec&&S.rec.on;push(on?22+7*Math.sin(Date.now()/600)+Math.random()*2:Math.random()*.2)}},100);
 async function connect(){
@@ -55,7 +55,7 @@ async function connect(){
  try{const d=await navigator.bluetooth.requestDevice(S.all?{acceptAllDevices:true,optionalManufacturerData:[0x0100]}:{filters:[{name:"IF_B7"}],optionalManufacturerData:[0x0100]});
   d.addEventListener("advertisementreceived",e=>{const m=e.manufacturerData;const dv=m.get(0x0100)||[...m.values()][0];if(!dv)return;
    S.hex=[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(b=>b.toString(16).padStart(2,"0")).join(" ");
-   if(dv.byteLength>D.s.o+1)push(dv.getInt16(D.s.o,false)/D.s.dv)});
+   if(dv.byteLength>D.s.o+1){const w=dv.getInt16(D.s.o,false)/D.s.dv;S.hex+="  →  "+w;push(w)}});
   await d.watchAdvertisements();toast("Listening for the scale")}catch(e){toast(e.message||"Could not connect")}}
 let LIB,DEV;
 async function loadLib(){try{toast("Loading device library…");LIB=await import("https://cdn.jsdelivr.net/npm/@hangtime/grip-connect@0.15.1/+esm");S.names=["Progressor","ForceBoard","Motherboard","CTS500","Entralpi","Climbro","MySmartBoard","Dyno","FrezDyno","PB700BT","SmartBoardPro","KilterBoard"].filter(n=>typeof LIB[n]=="function");render()}catch(e){toast("Could not load the device library")}}
@@ -125,7 +125,9 @@ function vS(){const s=D.s;return`<div class="c"><button class="pri" data-a="con"
  <div class="c"><div class="row"><label>Unit<select data-s="u">${opt(["kg:kg","lb:lb","N:N"],s.u)}</select></label></div>
  <label><input type="checkbox" data-s="abs" ${s.abs?"checked":""}>Show absolute values (use if passive pulls read negative)</label>
  <div class="row"><label>Weight byte offset${`<input type="number" data-s="o" value="${s.o}">`}</label><label>Divisor${`<input type="number" data-s="dv" value="${s.dv}">`}</label></div>
- <div class="mu">Raw manufacturer data:</div><code id="hx" style="word-break:break-all;font-size:12px">${esc(S.hex)||"none yet"}</code></div>
+ <div class="mu">Raw manufacturer data:</div><code id="hx" style="word-break:break-all;font-size:12px">${esc(S.hex)||"none yet"}</code>
+ <div class="mu">Update rate: <b id="hz">–</b></div>
+ <div class="row"><label>Known weight (${D.s.u})<input type="number" id="kw" inputmode="decimal"></label><button data-a="cal">Calibrate</button><button data-a="cr">Reset</button></div><div class="mu">Tare with nothing hanging, hang a known weight, then tap Calibrate. Factor: ${s.k.toFixed(3)}</div></div>
  <div class="c mu">Android Chrome only (not the Claude app). If connecting fails, open chrome://flags/#enable-experimental-web-platform-features, set it to Enabled and restart Chrome. If the reading looks wrong, compare the raw bytes with your weight and adjust the offset.</div>`}
 const SER={"mvc.pk":"Peak force (MVC)","cf.cf":"Critical force","end.avg":"Endurance average","rfd.r2":"RFD 0–200 ms","rfd.pk":"RFD peak force","wk.avg":"Workout average force","wk.ab":"Workout time in range"};
 function vL(){const seg=`<div class="seg" style="margin-bottom:12px">${[["list","List"],["chart","Chart"],["cal","Calendar"]].map(([a,b])=>`<button data-a="lv" data-i="${a}" class="${S.lv==a?"on":""}">${b}</button>`).join("")}</div>`;
@@ -144,7 +146,7 @@ function vCa(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth()+S.cm,1
 function render(){const v={m:vM,w:vW,l:vL,s:vS}[S.tab]();$("#main").innerHTML=v;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.i==S.tab));$("#un").textContent=D.s.u}
 function showRes(R){S.res=R;$("#rb").innerHTML=`<div class="c" style="border-color:var(--ac)"><b>${sum1(R)}</b>${lines(R)}<div class="row"><button class="pri" data-a="sr" style="flex:1;margin:0">Save to log</button><button data-a="xr">Discard</button></div></div>`;scrollTo(0,0)}
 /* actions */
-const A={lv:i=>{S.lv=i;render()},cm:i=>{S.cm+=+i;render()},cd:i=>{S.cd=i;render()},lib:loadLib,cl:()=>conLib(S.sel||S.names[0]),nav:i=>{S.tab=i;render()},t:i=>{D.p.test=i;save();render()},tare:()=>{const r=hist.filter(x=>performance.now()-x[0]<1500).map(x=>x[2]);if(r.length){S.off=avg(r);S.pk=0;toast("Tared")}else toast("No data yet")},con:connect,stop:fin,
+const A={cal:()=>{const w=ku(+$("#kw").value),r=hist.filter(x=>performance.now()-x[0]<1500).map(x=>x[2]);if(!w||!r.length)return toast("Enter a weight and keep the scale awake");const d=avg(r)-S.off;if(Math.abs(d)<.05)return toast("Hang the weight first");D.s.k=w/d;save();render();toast("Calibrated")},cr:()=>{D.s.k=1;save();render()},lv:i=>{S.lv=i;render()},cm:i=>{S.cm+=+i;render()},cd:i=>{S.cd=i;render()},lib:loadLib,cl:()=>conLib(S.sel||S.names[0]),nav:i=>{S.tab=i;render()},t:i=>{D.p.test=i;save();render()},tare:()=>{const r=hist.filter(x=>performance.now()-x[0]<1500).map(x=>x[2]);if(r.length){S.off=avg(r);S.pk=0;toast("Tared")}else toast("No data yet")},con:connect,stop:fin,
  go:()=>{const p=D.p,T=p.test,plan=[{k:"prep",d:p.pre,l:"Get ready"}];
   if(T=="cf"){for(let i=0;i<p.reps;i++){plan.push({k:"on",d:p.on,l:"Pull",sub:`Rep ${i+1}/${p.reps}`});if(i<p.reps-1)plan.push({k:"rest",d:p.rest,l:"Rest"})}}
   else plan.push({k:"on",d:T=="end"?p.edur:p.dur,l:T=="end"?"Hold":T=="rfd"?"Explode":"Pull max"});
