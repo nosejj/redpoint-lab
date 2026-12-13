@@ -55,7 +55,7 @@ async function connect(){
  try{const d=await navigator.bluetooth.requestDevice(S.all?{acceptAllDevices:true,optionalManufacturerData:[0x0100]}:{filters:[{name:"IF_B7"}],optionalManufacturerData:[0x0100]});
   d.addEventListener("advertisementreceived",e=>{const m=e.manufacturerData;const dv=m.get(0x0100)||[...m.values()][0];if(!dv)return;
    S.hex=[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(b=>b.toString(16).padStart(2,"0")).join(" ");
-   if(dv.byteLength>D.s.o+1){const w=dv.getInt16(D.s.o,false)/D.s.dv;S.hex+="  →  "+w;push(w)}});
+   if(dv.byteLength>D.s.o+1){const w=dv.getInt16(D.s.o,false)/D.s.dv,b=dv.byteLength>14?dv.getUint8(14):0;S.hex+="  →  "+w+"  (stable "+(b>>4)+", unit "+(b&15)+")";push(w)}});
   await d.watchAdvertisements();toast("Listening for the scale")}catch(e){toast(e.message||"Could not connect")}}
 let LIB,DEV;
 async function loadLib(){try{toast("Loading device library…");LIB=await import("https://cdn.jsdelivr.net/npm/@hangtime/grip-connect@0.15.1/+esm");S.names=["WHC06","Progressor","ForceBoard","Motherboard","CTS500","Entralpi","Climbro","MySmartBoard","Dyno","FrezDyno","PB700BT","SmartBoardPro","KilterBoard"].filter(n=>typeof LIB[n]=="function");render()}catch(e){toast("Could not load the device library")}}
