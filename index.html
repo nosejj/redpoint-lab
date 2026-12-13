@@ -52,7 +52,7 @@ setInterval(()=>{$("#dot").className=performance.now()-S.last<3000?"ok":""},500)
 setInterval(()=>{if(S.demo){const on=S.rec&&S.rec.on;push(on?22+7*Math.sin(Date.now()/600)+Math.random()*2:Math.random()*.2)}},100);
 async function connect(){
  if(!navigator.bluetooth||!("watchAdvertisements" in BluetoothDevice.prototype))return toast("Use Chrome on Android and enable Experimental Web Platform features (see Setup)");
- try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalManufacturerData:[0x0100]});
+ try{const d=await navigator.bluetooth.requestDevice(S.all?{acceptAllDevices:true,optionalManufacturerData:[0x0100]}:{filters:[{name:"IF_B7"}],optionalManufacturerData:[0x0100]});
   d.addEventListener("advertisementreceived",e=>{const m=e.manufacturerData;const dv=m.get(0x0100)||[...m.values()][0];if(!dv)return;
    S.hex=[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(b=>b.toString(16).padStart(2,"0")).join(" ");
    if(dv.byteLength>D.s.o+1)push(dv.getInt16(D.s.o,false)/D.s.dv)});
@@ -119,7 +119,8 @@ function vE(){const e=S.ed;return`<div class="c"><div class="row">${fld("Name","
 function vW(){if(S.ed)return vE();return`<button class="pri" data-a="nw" style="margin:0 0 12px">New workout</button>`+(D.w.length?D.w.map(w=>`<div class="c"><b>${esc(w.name)}</b><div class="mu">${w.sets} sets × ${w.reps} reps · ${w.on}s pull · ${w.rr}s / ${w.rs}s rest · target ${fm(w.tg)}${w.tx?"–"+fm(w.tx):"+"} ${D.s.u} · ${hl(w.hand)} · ${w.mode=="A"?"curl":"pull"}</div><div class="row"><button class="pri" data-a="rw" data-i="${w.id}" style="margin:0">Start</button><button data-a="ew" data-i="${w.id}">Edit</button></div></div>`).join(""):`<p class="mu">No workouts yet. Create one to set sets, reps, rest and a target load.</p>`)}
 function vLo(L){return(D.l.length?`<button data-a="csv" style="margin-bottom:12px">Copy log as CSV</button>`:"")+(L.map(R=>`<div class="c"><b>${sum1(R)}</b><div class="mu">${new Date(R.ts).toLocaleString()}</div>${lines(R)}<button data-a="dl" data-i="${R.id}" style="margin-top:8px">Delete</button></div>`).join("")||`<p class="mu">Nothing logged yet. Save a test result or finish a workout.</p>`)}
 function vS(){const s=D.s;return`<div class="c"><button class="pri" data-a="con" style="margin:0">Connect WH-C06 (built in)</button><p class="mu">WH-C06 sends weight in its Bluetooth advertisements, so there is no pairing. Pick the scale in the list and wake it by pulling.</p>
- <label><input type="checkbox" data-s="demo" ${S.demo?"checked":""}>Demo signal (no scale)</label></div>
+ <label><input type="checkbox" data-s="demo" ${S.demo?"checked":""}>Demo signal (no scale)</label>
+ <label><input type="checkbox" data-s="all" ${S.all?"checked":""}>Show all Bluetooth devices (slow; only if the scale is not listed)</label></div>
  <div class="c"><b>Other devices</b><p class="mu">Progressor, Force Board, Motherboard, CTS500, Entralpi, Climbro, Dyno and more, through the open-source Grip Connect library.</p>${S.names.length?`<label>Device<select data-lib="1">${opt(S.names.map(n=>n+":"+n),S.sel||S.names[0])}</select></label><button class="pri" data-a="cl">Connect</button>`:`<button class="pri" data-a="lib">Load device library</button>`}</div>
  <div class="c"><div class="row"><label>Unit<select data-s="u">${opt(["kg:kg","lb:lb","N:N"],s.u)}</select></label></div>
  <label><input type="checkbox" data-s="abs" ${s.abs?"checked":""}>Show absolute values (use if passive pulls read negative)</label>
@@ -160,7 +161,7 @@ const A={lv:i=>{S.lv=i;render()},cm:i=>{S.cm+=+i;render()},cd:i=>{S.cd=i;render(
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.i)});
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset,v=t.type=="checkbox"?t.checked:t.value;
  if(d.p){D.p[d.p]=t.tagName=="SELECT"?v:Math.max(1,Math.min(600,+v||1));save()}else if(d.pu){D.p[d.pu]=Math.max(0,ku(+v||0));save()}
- else if(d.s=="demo"){S.demo=v}else if(d.lf){S.lf=v;render()}else if(d.cs){S.cs=v;render()}else if(d.lib){S.sel=v}
+ else if(d.s=="demo"){S.demo=v}else if(d.s=="all"){S.all=v}else if(d.lf){S.lf=v;render()}else if(d.cs){S.cs=v;render()}else if(d.lib){S.sel=v}
  else if(d.s){D.s[d.s]=d.s=="u"?v:t.type=="checkbox"?v:+v;save();render()}
  else if(d.e){S.ed[d.e]=d.e=="tg"||d.e=="tx"?ku(+v||0):["name","hand","mode"].includes(d.e)?v:Math.max(0,+v||0)}});
 render();
